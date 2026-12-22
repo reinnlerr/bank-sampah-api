@@ -2,11 +2,13 @@
 /**
  * Tes otomatis logika inti (login, setor, tarik, saldo, hak akses, rekap).
  *
- * Cara pakai (setelah schema.sql di-import & XAMPP Apache + MySQL nyala):
+ * Cara pakai (setelah schema.sql + seed_contoh.sql di-import & XAMPP Apache + MySQL nyala):
  *   php tests/smoke_test.php http://localhost/bank-sampah-api/public
  *
- * Aman dijalankan berulang: tes membuat nasabah & kategori sampah BARU tiap kali
- * (nama acak), tidak mengubah harga/akun contoh dari schema.sql.
+ * PENTING: jalankan hanya di database PERCOBAAN (schema.sql + seed_contoh.sql),
+ * bukan di database berisi data asli. Tes ini membuat nasabah, kategori, unit,
+ * dan transaksi baru tiap dijalankan, tapi tidak mengubah akun/harga dari seed_contoh.sql.
+ * Aman dijalankan berulang.
  */
 
 $base = rtrim($argv[1] ?? 'http://localhost/bank-sampah-api/public', '/');
@@ -78,6 +80,12 @@ $admin = login('081200000001', '123456');
 $bsu1 = login('081200000002', '123456');
 $bsu2 = login('081200000003', '123456');
 check('login Admin, BSU RW01, BSU RW02 (PIN 123456)', $admin && $bsu1 && $bsu2);
+if (!$admin || !$bsu1 || !$bsu2) {
+    echo "\nTes berhenti: akun contoh tidak ditemukan.\n";
+    echo "Tes ini butuh database PERCOBAAN yang sudah di-import schema.sql + seed_contoh.sql.\n";
+    echo "(Jangan jalankan di database yang berisi data asli.)\n";
+    exit(2);
+}
 check('PIN salah ditolak (401)', call('POST', '/auth/login', ['no_hp' => '081200000002', 'pin' => '000000'])['status'] === 401);
 check('No. HP tidak terdaftar ditolak (401)', call('POST', '/auth/login', ['no_hp' => '081299999999', 'pin' => '123456'])['status'] === 401);
 check('tanpa token ditolak (401)', call('GET', '/nasabah')['status'] === 401);

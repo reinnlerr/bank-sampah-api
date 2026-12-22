@@ -6,14 +6,17 @@ Backend PHP (tanpa framework) + MySQL untuk sistem Bank Sampah multi-tier: **War
 
 ```
 bank-sampah-api/
-├── database/schema.sql      <- buat database + 6 tabel + data contoh
+├── database/
+│   ├── schema.sql           <- struktur database + 6 tabel (TANPA data)
+│   └── seed_contoh.sql      <- data dummy, khusus percobaan/tes
 ├── public/                  <- folder yang diakses lewat URL
 │   ├── index.php            <- pintu masuk semua request
 │   └── .htaccess            <- URL bersih + header Authorization
 ├── src/                     <- kode (config, router, auth, handler per fitur)
 │   ├── config.php           <- GANTI DI SINI: koneksi DB & jwt_secret
 │   └── handlers/            <- auth, kategori, unit, nasabah, transaksi, laporan
-└── tests/smoke_test.php     <- tes otomatis logika setor/tarik/saldo/akses
+├── tools/buat_admin.php     <- bikin Bank Utama + admin pertama (lewat terminal)
+└── tests/smoke_test.php     <- tes otomatis (untuk database percobaan)
 ```
 
 ## Cara jalanin di XAMPP
@@ -21,19 +24,28 @@ bank-sampah-api/
 1. Taruh folder `bank-sampah-api` di `C:\xampp\htdocs\`.
 2. Nyalakan **Apache** dan **MySQL** di XAMPP Control Panel.
 3. Buka `http://localhost/phpmyadmin` → tab **Import** → pilih `database/schema.sql` → Go.
-   (File ini membuat ulang database `bank_sampah` dari nol, jadi jangan di-import lagi kalau sudah ada data asli.)
-4. Cek `src/config.php`. Default XAMPP (user `root`, password kosong) sudah cocok. Ganti `jwt_secret` jadi teks acak panjang.
-5. Buka `http://localhost/bank-sampah-api/public/` di browser. Kalau muncul `"database":"terhubung"`, berarti jalan.
+   File ini cuma bikin database `bank_sampah` + 6 tabel kosong, dan aman di-import ulang (tidak menghapus data yang sudah ada).
+4. Isi data awal, **pilih salah satu**:
+   - **Dipakai sungguhan** → bikin Bank Utama + admin pertama lewat terminal (di VS Code: Terminal → New Terminal, lalu `cd` ke folder project):
+     ```
+     php tools/buat_admin.php "Nama Admin" 081234567890 PIN
+     ```
+     PIN 4–6 digit angka. (Kalau pakai PowerShell dan path PHP ada spasinya, awali dengan `&` dan pakai tanda kutip.) Data lain (unit RW, petugas, warga, jenis sampah + harga resmi) diisi lewat API.
+   - **Cuma coba-coba / tes** → import `database/seed_contoh.sql` (akun dan harga dummy, lihat tabel di bawah). Jangan digabung dengan cara di atas.
+5. Cek `src/config.php`. Default XAMPP (user `root`, password kosong) sudah cocok. Ganti `jwt_secret` jadi teks acak panjang.
+6. Buka `http://localhost/bank-sampah-api/public/` di browser. Kalau muncul `"database":"terhubung"`, berarti jalan.
 
 Base URL API: `http://localhost/bank-sampah-api/public`
 
-Tes otomatis (opsional, dari folder project):
+Tes otomatis (opsional). **Jalankan hanya di database percobaan** (`schema.sql` + `seed_contoh.sql`), jangan di database berisi data asli, karena tes ini membuat nasabah, kategori, unit, dan transaksi baru:
 
 ```
 php tests/smoke_test.php http://localhost/bank-sampah-api/public
 ```
 
-## Akun contoh (semua PIN `123456`)
+Mau reset database percobaan? Di phpMyAdmin pilih `bank_sampah` → Operations → **Drop the database**, lalu import `schema.sql` dan `seed_contoh.sql` lagi.
+
+## Akun contoh (hanya kalau `seed_contoh.sql` di-import; semua PIN `123456`)
 
 | No. HP         | Role          | Unit                |
 |----------------|---------------|---------------------|
@@ -43,7 +55,7 @@ php tests/smoke_test.php http://localhost/bank-sampah-api/public
 | 081200000011   | Warga         | RW 01               |
 | 081200000012   | Warga         | RW 02               |
 
-Harga sampah contoh di `schema.sql` diambil dari contoh buku tabungan; harga resmi diatur Admin lewat `/kategori`.
+Nama dan nomor HP di tabel itu karangan. Harga sampah di `seed_contoh.sql` hasil baca foto buku tabungan tulisan tangan, jadi bisa salah dan **bukan harga resmi**. Harga resmi diatur Admin lewat `/kategori`.
 
 ## Format request & response
 
