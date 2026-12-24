@@ -1,0 +1,10 @@
+# Aktifkan URL bersih: /auth/login  (bukan /index.php/auth/login)
+RewriteEngine On
+
+# Supaya header Authorization sampai ke PHP di Apache/XAMPP
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]
