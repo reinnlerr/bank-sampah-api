@@ -1,0 +1,8 @@
+# Rahasia lokal: jangan pernah di-commit
+src/config.local.php
+.env
+
+# Hasil export database yang bisa berisi data warga asli
+backup*.sql
+export*.sql
+*.dump.sql

@@ -293,6 +293,45 @@ check('unit dinonaktifkan -> petugasnya ditolak (403)', call('GET', '/nasabah', 
 check('Bank Utama tidak boleh dinonaktifkan (422)', call('PUT', '/unit/1', ['status_aktif' => false], $admin)['status'] === 422);
 
 // ------------------------------------------------------------------
+section('Edit petugas (PUT /petugas/{id})');
+$meAdmin = d(call('GET', '/auth/me', null, $admin));
+$rw2 = 'U' . mt_rand(100, 999);
+$u2 = d(call('POST', '/unit', ['nama_unit' => "BSU RW $rw2", 'rw' => $rw2, 'nama_ketua' => 'Ketua Tes 2'], $admin));
+$hpQ = '0813' . str_pad((string)mt_rand(0, 99999999), 8, '0', STR_PAD_LEFT);
+$hpQ2 = '0814' . str_pad((string)mt_rand(0, 99999999), 8, '0', STR_PAD_LEFT);
+$q = d(call('POST', '/petugas', ['nama_lengkap' => 'Petugas Edit', 'no_hp' => $hpQ, 'pin' => '123456', 'id_unit' => $u2['id_unit']], $admin));
+$qid = $q['id_user'] ?? 0;
+$qTok = login($hpQ, '123456');
+
+$r = call('PUT', "/petugas/$qid", ['nama_lengkap' => 'Petugas Sudah Diedit'], $admin);
+check('Admin ubah nama petugas (200)', $r['status'] === 200 && (d($r)['nama_lengkap'] ?? '') === 'Petugas Sudah Diedit', $r['raw']);
+check('response tidak membocorkan pin_hash', strpos($r['raw'], 'pin') === false);
+
+$r = call('PUT', "/petugas/$qid", ['no_hp' => '+62' . substr($hpQ2, 1)], $admin);
+check('no. HP baru dinormalisasi (+62 -> 08)', $r['status'] === 200 && (d($r)['no_hp'] ?? '') === $hpQ2, $r['raw']);
+check('login dengan no. HP lama gagal, dengan yang baru berhasil', login($hpQ, '123456') === null && login($hpQ2, '123456') !== null);
+check('no. HP milik akun lain ditolak (409)', call('PUT', "/petugas/$qid", ['no_hp' => $meAdmin['no_hp']], $admin)['status'] === 409);
+
+$r = call('PUT', "/petugas/$qid", ['id_unit' => 1], $admin);
+check('pindah ke Bank Utama -> role otomatis utama', $r['status'] === 200 && (d($r)['role'] ?? '') === 'utama', $r['raw']);
+check('token lama langsung dapat hak Admin (role dibaca ulang dari DB)', call('GET', '/unit', null, $qTok)['status'] === 200);
+$r = call('PUT', "/petugas/$qid", ['id_unit' => $u2['id_unit']], $admin);
+check('pindah balik ke unit RW -> role otomatis bsu', $r['status'] === 200 && (d($r)['role'] ?? '') === 'bsu', $r['raw']);
+check('hak Admin langsung dicabut lagi (403)', call('GET', '/unit', null, $qTok)['status'] === 403);
+
+check('pindah ke unit yang tidak ada ditolak (422)', call('PUT', "/petugas/$qid", ['id_unit' => 999999], $admin)['status'] === 422);
+check('pindah ke unit nonaktif ditolak (422)', call('PUT', "/petugas/$qid", ['id_unit' => $unit['id_unit']], $admin)['status'] === 422);
+check('Admin tidak boleh memindahkan akunnya sendiri (422)', call('PUT', '/petugas/' . $meAdmin['id_user'], ['id_unit' => $u2['id_unit']], $admin)['status'] === 422);
+check('Admin tetap boleh edit nama akunnya sendiri (200)', call('PUT', '/petugas/' . $meAdmin['id_user'], ['nama_lengkap' => $meAdmin['nama_lengkap']], $admin)['status'] === 200);
+check('body tanpa field yang valid ditolak (422)', call('PUT', "/petugas/$qid", ['abc' => 1], $admin)['status'] === 422);
+check('PUT /petugas/{id_warga} -> 404 (bukan petugas)', call('PUT', '/petugas/' . $wid, ['nama_lengkap' => 'x'], $admin)['status'] === 404);
+check('petugas tidak ada -> 404', call('PUT', '/petugas/999999', ['nama_lengkap' => 'x'], $admin)['status'] === 404);
+check('pengurus BSU tidak boleh edit petugas (403)', call('PUT', "/petugas/$qid", ['nama_lengkap' => 'x'], $bsu1)['status'] === 403);
+check('warga tidak boleh edit petugas (403)', call('PUT', "/petugas/$qid", ['nama_lengkap' => 'x'], $wTok)['status'] === 403);
+// bersih-bersih: nonaktifkan unit tes
+call('PUT', '/unit/' . $u2['id_unit'], ['status_aktif' => false], $admin);
+
+// ------------------------------------------------------------------
 section('Kategori nonaktif');
 call('PUT', '/kategori/' . $kC['id_kategori'], ['is_active' => false], $admin);
 check('kategori nonaktif tidak bisa dipakai setor (422)', call('POST', '/setor', ['id_warga' => $wid, 'items' => [['id_kategori' => $kC['id_kategori'], 'berat_kg' => 1]]], $bsu1)['status'] === 422);

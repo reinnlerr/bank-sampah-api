@@ -13,10 +13,14 @@ bank-sampah-api/
 │   ├── index.php            <- pintu masuk semua request
 │   └── .htaccess            <- URL bersih + header Authorization
 ├── src/                     <- kode (config, router, auth, handler per fitur)
-│   ├── config.php           <- GANTI DI SINI: koneksi DB & jwt_secret
+│   ├── config.php           <- pengaturan bawaan (ikut GitHub, JANGAN isi rahasia asli di sini)
+│   ├── config.local.example.php <- contoh pengaturan lokal
+│   ├── config.local.php     <- punya lo sendiri, rahasia asli di sini (TIDAK ikut GitHub)
 │   └── handlers/            <- auth, kategori, unit, nasabah, transaksi, laporan
+├── docs/CONTOH_RESPONSE.md  <- contoh response JSON asli tiap endpoint (buat frontend)
 ├── tools/buat_admin.php     <- bikin Bank Utama + admin pertama (lewat terminal)
-└── tests/smoke_test.php     <- tes otomatis (untuk database percobaan)
+├── tests/smoke_test.php     <- tes otomatis (untuk database percobaan)
+└── .gitignore               <- mencegah config.local.php dan export database ikut ke GitHub
 ```
 
 ## Cara jalanin di XAMPP
@@ -32,7 +36,10 @@ bank-sampah-api/
      ```
      PIN 4–6 digit angka. (Kalau pakai PowerShell dan path PHP ada spasinya, awali dengan `&` dan pakai tanda kutip.) Data lain (unit RW, petugas, warga, jenis sampah + harga resmi) diisi lewat API.
    - **Cuma coba-coba / tes** → import `database/seed_contoh.sql` (akun dan harga dummy, lihat tabel di bawah). Jangan digabung dengan cara di atas.
-5. Cek `src/config.php`. Default XAMPP (user `root`, password kosong) sudah cocok. Ganti `jwt_secret` jadi teks acak panjang.
+5. Pengaturan. Default XAMPP (user `root`, password kosong) sudah cocok, jadi untuk percobaan di laptop kamu boleh lewati langkah ini.
+   Kalau mau mengganti `jwt_secret` atau password database, **jangan edit `src/config.php`** (file itu ikut ke GitHub dan bisa dibaca orang).
+   Salin `src/config.local.example.php` jadi `src/config.local.php`, lalu isi di sana. File itu di-ignore git, dan isinya menimpa `config.php`.
+   Bikin `jwt_secret` acak dengan: `php -r "echo bin2hex(random_bytes(32));"`.
 6. Buka `http://localhost/bank-sampah-api/public/` di browser. Kalau muncul `"database":"terhubung"`, berarti jalan.
 
 Base URL API: `http://localhost/bank-sampah-api/public`
@@ -95,6 +102,7 @@ Role: **W** = warga, **B** = pengurus BSU, **A** = Admin Utama.
 | PUT | `/unit/{id}` | A | ubah data / `status_aktif` |
 | GET | `/petugas` | A | daftar akun petugas |
 | POST | `/petugas` | A | `{nama_lengkap, no_hp, pin, id_unit}` (role otomatis dari tipe unit) |
+| PUT | `/petugas/{id}` | A | ubah `nama_lengkap`, `no_hp`, `id_unit` (kirim yang mau diubah saja). Pindah unit ikut mengubah role. Akun sendiri tidak boleh dipindah unit |
 | POST | `/petugas/{id}/reset-pin` | A | `{pin_baru}` |
 | GET | `/nasabah` | B A | `?q=&id_unit=&page=&limit=` |
 | POST | `/nasabah` | B A | `{nama_lengkap, no_hp, pin, rt?, id_unit?}` |
@@ -138,6 +146,8 @@ Filter opsional: `id_warga`, `id_unit` (Admin), `dari`, `sampai` (`YYYY-MM-DD`),
 - Warga: selalu hanya riwayatnya sendiri.
 - Pengurus BSU tanpa `id_warga`: semua transaksi yang terjadi di unitnya.
 
+Contoh response JSON asli untuk tiap endpoint ada di [`docs/CONTOH_RESPONSE.md`](docs/CONTOH_RESPONSE.md).
+
 ## Aturan yang sudah diterapkan
 
 - **Saldo aman**: setor/tarik dijalankan dalam DB transaction dan baris warga dikunci (`SELECT ... FOR UPDATE`). Sudah dites 10 request bersamaan ke warga yang sama: saldo tetap pas, tidak pernah minus.
@@ -159,10 +169,10 @@ Filter opsional: `id_warga`, `id_unit` (Admin), `dari`, `sampai` (`YYYY-MM-DD`),
 
 ## Kalau ada masalah
 
-- `"database":"GAGAL terhubung"` → cek user/password/nama database di `src/config.php`, dan pastikan MySQL di XAMPP nyala.
+- `"database":"GAGAL terhubung"` → cek user/password/nama database di `src/config.php` (atau `src/config.local.php` kalau ada), dan pastikan MySQL di XAMPP nyala.
 - Login berhasil tapi request berikutnya `401` → header `Authorization` tidak sampai. Pastikan `mod_rewrite` aktif dan file `public/.htaccess` terbaca. Alternatif: panggil lewat `.../public/index.php/auth/me`.
-- Error 500 dan penyebabnya tidak jelas → set `'debug' => true` di `src/config.php` sementara, lihat field `debug` di response (matikan lagi setelah selesai).
-- Frontend beda port kena error CORS → atur `'cors_origin'` di `src/config.php`.
+- Error 500 dan penyebabnya tidak jelas → set `'debug' => true` di `src/config.local.php` sementara, lihat field `debug` di response (matikan lagi setelah selesai).
+- Frontend beda port kena error CORS → atur `'cors_origin'` di `src/config.php` (atau `src/config.local.php`).
 
 ## Yang belum ada
 

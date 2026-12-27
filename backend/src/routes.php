@@ -24,6 +24,7 @@ return [
     ['PUT',  '/unit/{id}',              'unit_update',         ['utama']],
     ['GET',  '/petugas',                'petugas_list',        ['utama']],
     ['POST', '/petugas',                'petugas_create',      ['utama']],
+    ['PUT',  '/petugas/{id}',           'petugas_update',      ['utama']],
     ['POST', '/petugas/{id}/reset-pin', 'petugas_reset_pin',   ['utama']],
 
     // Nasabah

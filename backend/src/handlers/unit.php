@@ -139,6 +139,63 @@ function petugas_create(array $user, array $p): void
     ok(user_public(user_find((int)db()->lastInsertId())), 'Akun petugas dibuat', 201);
 }
 
+/**
+ * PUT /petugas/{id}  (kirim field yang mau diubah: nama_lengkap, no_hp, id_unit)
+ * Khusus Admin Utama. Role ikut berubah otomatis kalau unitnya pindah
+ * (unit utama -> 'utama', unit RW -> 'bsu'). PIN/kata sandi diubah lewat reset-pin.
+ */
+function petugas_update(array $user, array $p): void
+{
+    $b = request_body();
+    $target = user_find($p['id']);
+    if (!$target || !in_array($target['role'], ['utama', 'bsu'], true)) {
+        throw new ApiException(404, 'Petugas tidak ditemukan');
+    }
+
+    $set = [];
+    $par = [':id' => $p['id']];
+
+    if (array_key_exists('nama_lengkap', $b)) {
+        $set[] = 'nama_lengkap = :n';
+        $par[':n'] = (string)v_str($b, 'nama_lengkap', 100);
+    }
+    if (array_key_exists('no_hp', $b)) {
+        $hp = normalize_hp((string)v_str($b, 'no_hp', 20));
+        if (db_value('SELECT 1 FROM users WHERE no_hp = :hp AND id_user <> :id', [':hp' => $hp, ':id' => $p['id']])) {
+            throw new ApiException(409, 'No. HP sudah dipakai akun lain', ['no_hp' => 'No. HP sudah dipakai akun lain']);
+        }
+        $set[] = 'no_hp = :hp';
+        $par[':hp'] = $hp;
+    }
+    if (array_key_exists('id_unit', $b)) {
+        $idUnit = (int)v_id($b, 'id_unit');
+        if ($idUnit !== (int)$target['id_unit']) {
+            // Admin tidak boleh memindahkan akunnya sendiri: kalau salah pindah ke unit RW,
+            // dia kehilangan hak Admin Utama dan bisa jadi tidak ada admin yang tersisa.
+            if ((int)$target['id_user'] === (int)$user['id_user']) {
+                throw new ApiException(422, 'Akun sendiri tidak boleh dipindah unit', ['id_unit' => 'Akun sendiri tidak boleh dipindah unit']);
+            }
+            $unit = db_one('SELECT id_unit, tipe_unit, status_aktif FROM bank_sampah_unit WHERE id_unit = :id', [':id' => $idUnit]);
+            if (!$unit) {
+                v_fail('id_unit', 'Unit tidak ditemukan');
+            }
+            if ((int)$unit['status_aktif'] !== 1) {
+                v_fail('id_unit', 'Unit nonaktif');
+            }
+            $set[] = 'id_unit = :u';
+            $par[':u'] = $idUnit;
+            $set[] = 'role = :r';
+            $par[':r'] = $unit['tipe_unit'] === 'utama' ? 'utama' : 'bsu';
+        }
+    }
+    if (!$set) {
+        throw new ApiException(422, 'Tidak ada field yang diubah');
+    }
+
+    db_run('UPDATE users SET ' . implode(', ', $set) . ' WHERE id_user = :id', $par);
+    ok(user_public(user_find($p['id'])), 'Data petugas diperbarui');
+}
+
 /** POST /petugas/{id}/reset-pin  {pin_baru} */
 function petugas_reset_pin(array $user, array $p): void
 {
